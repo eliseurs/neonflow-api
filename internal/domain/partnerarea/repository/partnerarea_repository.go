@@ -21,7 +21,7 @@ const (
 		FROM users u JOIN partners p ON p.id = u.partner_id
 		WHERE u.id = $1 AND u.active AND p.active`
 	queryVehicles = `
-		SELECT id, name, plate, in_maintenance FROM vehicles
+		SELECT id, name, plate, in_maintenance, listing_status FROM vehicles
 		WHERE owner_partner_id = $1 ORDER BY name`
 	payoutColumns = `pp.base_cents, pp.percent_bp, pp.amount_cents, pp.paid_at`
 	// Reservas dos carros do proprietário, sem nome nem contato do cliente (RN-07.9).
@@ -99,7 +99,7 @@ func (r *PartnerAreaRepository) Partner(ctx context.Context, userID string) (par
 func (r *PartnerAreaRepository) Vehicles(ctx context.Context, partnerID string) ([]partnerarea.Vehicle, error) {
 	return list(ctx, r.db, "partner vehicles", queryVehicles, []any{partnerID}, func(s scanner) (partnerarea.Vehicle, error) {
 		var v partnerarea.Vehicle
-		return v, s.Scan(&v.ID, &v.Name, &v.Plate, &v.InMaintenance)
+		return v, s.Scan(&v.ID, &v.Name, &v.Plate, &v.InMaintenance, &v.ListingStatus)
 	})
 }
 

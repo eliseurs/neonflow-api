@@ -106,7 +106,7 @@ func (s *SiteRequestService) Cars(ctx context.Context, start, end string) ([]sit
 	for _, v := range vehicles {
 		q, err := siterequest.QuoteFor(siterequest.VehicleTerms{
 			Name: v.Name, DailyRateCents: v.DailyRateCents, DepositCents: v.DepositCents,
-			KmLimitPerDay: v.KmLimitPerDay, ExtraKmCents: v.ExtraKmCents, MinDays: 1,
+			KmLimitPerDay: v.KmLimitPerDay, ExtraKmCents: v.ExtraKmCents, MinDays: 1, Listed: true, // Available só traz carro aprovado
 		}, p, "")
 		if err != nil {
 			continue

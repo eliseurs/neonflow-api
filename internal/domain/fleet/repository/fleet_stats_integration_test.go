@@ -23,7 +23,7 @@ func TestFleetRepository_DetailsAndStats(t *testing.T) {
 	// Ficha: ano, cor, combustível, portas, itens e descrição.
 	jetta, err := repo.Create(ctx, fleet.VehicleRequest{Plate: "TST1A23", Name: "Jetta Teste", Category: "economy", Owner: "Dono",
 		Seats: 5, Gear: "automatico", DailyRateCents: 20000, Year: &year, Color: "Preto", Fuel: "flex", Doors: &doors,
-		Features: []string{"ar_condicionado", "multimidia"}, Description: "Sedã confortável."})
+		Features: []string{"ar_condicionado", "multimidia"}, Description: "Sedã confortável."}, fleet.Actor{})
 	require.NoError(t, err)
 	assert.Equal(t, 2014, *jetta.Year)
 	assert.Equal(t, 4, *jetta.Doors)
@@ -31,13 +31,13 @@ func TestFleetRepository_DetailsAndStats(t *testing.T) {
 	assert.Equal(t, []string{"ar_condicionado", "multimidia"}, jetta.Features)
 	assert.Equal(t, "Sedã confortável.", jetta.Description)
 	mobi, err := repo.Create(ctx, fleet.VehicleRequest{Plate: "TST2B34", Name: "Mobi Teste", Category: "economy", Owner: "Dono",
-		Seats: 5, Gear: "manual", DailyRateCents: 10000})
+		Seats: 5, Gear: "manual", DailyRateCents: 10000}, fleet.Actor{})
 	require.NoError(t, err)
 	assert.Nil(t, mobi.Year)
 	assert.Nil(t, mobi.MinDays, "sem mínimo configurado")
 	three := 3
 	upd, err := repo.Update(ctx, mobi.ID, fleet.VehicleRequest{Plate: "TST2B34", Name: "Mobi Teste", Category: "economy", Owner: "Dono",
-		Seats: 5, Gear: "manual", DailyRateCents: 10000, MinDays: &three})
+		Seats: 5, Gear: "manual", DailyRateCents: 10000, MinDays: &three}, fleet.Actor{})
 	require.NoError(t, err)
 	assert.Equal(t, 3, *upd.MinDays)
 	assert.Equal(t, []string{}, mobi.Features)

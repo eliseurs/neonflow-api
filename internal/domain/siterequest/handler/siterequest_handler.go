@@ -142,7 +142,7 @@ var (
 	}
 	notFound = []error{siterequest.ErrNotFound, booking.ErrVehicleNotFound}
 	conflict = []error{
-		siterequest.ErrStatusChanged, siterequest.ErrPriceChanged, booking.ErrPeriodUnavailable, booking.ErrVehicleInMaintenance,
+		siterequest.ErrStatusChanged, siterequest.ErrPriceChanged, booking.ErrPeriodUnavailable, booking.ErrVehicleInMaintenance, booking.ErrVehicleNotListed,
 		siterequest.ErrEmailInUse,
 	}
 )

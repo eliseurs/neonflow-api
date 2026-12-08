@@ -65,7 +65,7 @@ func TestValidate_Transfer(t *testing.T) {
 
 func TestQuoteFor(t *testing.T) {
 	deposit, extra, limit := int64(35000), int64(150), 200
-	terms := VehicleTerms{DailyRateCents: 25000, DepositCents: &deposit, KmLimitPerDay: &limit, ExtraKmCents: &extra, MinDays: 1}
+	terms := VehicleTerms{Listed: true, DailyRateCents: 25000, DepositCents: &deposit, KmLimitPerDay: &limit, ExtraKmCents: &extra, MinDays: 1}
 	p := booking.Period{Start: now, End: now.Add(49 * time.Hour)}
 
 	q, err := QuoteFor(terms, p, "")
@@ -80,10 +80,12 @@ func TestQuoteFor(t *testing.T) {
 	assert.False(t, q.Same(free), "km diferente muda o orçamento")
 	assert.True(t, q.Same(q))
 
-	_, err = QuoteFor(VehicleTerms{DailyRateCents: 1, MinDays: 1}, p, booking.KmPlanLimitado)
+	_, err = QuoteFor(VehicleTerms{Listed: true, DailyRateCents: 1, MinDays: 1}, p, booking.KmPlanLimitado)
 	assert.ErrorIs(t, err, booking.ErrKmPlanUnavailable)
-	_, err = QuoteFor(VehicleTerms{DailyRateCents: 1, MinDays: 5}, p, "")
+	_, err = QuoteFor(VehicleTerms{Listed: true, DailyRateCents: 1, MinDays: 5}, p, "")
 	assert.ErrorIs(t, err, booking.ErrBelowMinDays)
-	_, err = QuoteFor(VehicleTerms{DailyRateCents: 1, InMaintenance: true}, p, "")
+	_, err = QuoteFor(VehicleTerms{Listed: true, DailyRateCents: 1, InMaintenance: true}, p, "")
 	assert.ErrorIs(t, err, booking.ErrVehicleInMaintenance)
+	_, err = QuoteFor(VehicleTerms{DailyRateCents: 1, MinDays: 1}, p, "")
+	assert.ErrorIs(t, err, booking.ErrVehicleNotListed, "carro sem cadastro aprovado não tem orçamento (RN-01.11)")
 }

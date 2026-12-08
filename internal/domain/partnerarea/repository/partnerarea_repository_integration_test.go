@@ -34,8 +34,8 @@ func TestPartnerAreaRepository_Integration(t *testing.T) {
 	pedro := q(`INSERT INTO partners (name, is_owner, is_driver, referral_code) VALUES ('Pedro', true, true, 'PEDRO2') RETURNING id`)
 	outro := q(`INSERT INTO partners (name, is_owner, referral_code) VALUES ('Outro', true, 'OUTRO2') RETURNING id`)
 	user := q(`INSERT INTO users (name, email, password_hash, role, partner_id, email_verified_at) VALUES ('Pedro', 'pedro@neonflow.test', 'h', 'parceiro', $1, now()) RETURNING id`, pedro)
-	carPedro := q(`INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents, owner_partner_id) VALUES ('AAA1A11', 'Jetta Pedro', 'economy', 'Pedro', 5, 'manual', 20000, $1) RETURNING id`, pedro)
-	carOutro := q(`INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents, owner_partner_id) VALUES ('BBB2B22', 'C180 Outro', 'premium', 'Outro', 5, 'automatico', 50000, $1) RETURNING id`, outro)
+	carPedro := q(`INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents, owner_partner_id) VALUES ('aprovado', 'AAA1A11', 'Jetta Pedro', 'economy', 'Pedro', 5, 'manual', 20000, $1) RETURNING id`, pedro)
+	carOutro := q(`INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents, owner_partner_id) VALUES ('aprovado', 'BBB2B22', 'C180 Outro', 'premium', 'Outro', 5, 'automatico', 50000, $1) RETURNING id`, outro)
 
 	start := time.Now().Add(48 * time.Hour)
 	booking := func(car, client string, referrer any) string {
@@ -124,8 +124,8 @@ func TestOpenOffer_Integration(t *testing.T) {
 		u := q(`INSERT INTO users (name, email, password_hash, role, partner_id, email_verified_at) VALUES ($1, $2, 'h', 'parceiro', $3, now()) RETURNING id`, name, name+"@neonflow.test", p)
 		drivers[i] = driver{p, u}
 	}
-	car := q(`INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents, owner_partner_id) VALUES ('CCC3C33', 'Spin Mario', 'economy', 'Mario', 7, 'manual', 15000, $1) RETURNING id`, drivers[0].partner)
-	other := q(`INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents) VALUES ('DDD4D44', 'Da central', 'economy', 'Central', 5, 'manual', 15000) RETURNING id`)
+	car := q(`INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents, owner_partner_id) VALUES ('aprovado', 'CCC3C33', 'Spin Mario', 'economy', 'Mario', 7, 'manual', 15000, $1) RETURNING id`, drivers[0].partner)
+	other := q(`INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents) VALUES ('aprovado', 'DDD4D44', 'Da central', 'economy', 'Central', 5, 'manual', 15000) RETURNING id`)
 	pickup := time.Now().Add(48 * time.Hour)
 	ride := q(`INSERT INTO transfers (client_name, pickup_at, origin, destination, passengers, price_cents, offer_cents) VALUES ('Ana', $1, 'POA', 'Gramado', 2, 50000, 30000) RETURNING id`, pickup)
 	q(`INSERT INTO transfers (client_name, pickup_at, origin, destination, passengers, price_cents) VALUES ('Sem valor', $1, 'CXJ', 'Canela', 1, 30000) RETURNING id`, pickup)

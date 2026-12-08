@@ -98,6 +98,7 @@ type VehicleTerms struct {
 	Name           string
 	DailyRateCents int64
 	InMaintenance  bool
+	Listed         bool // cadastro aprovado (RN-01.11)
 	DepositCents   *int64
 	KmLimitPerDay  *int
 	ExtraKmCents   *int64
@@ -109,6 +110,9 @@ type VehicleTerms struct {
 func QuoteFor(v VehicleTerms, p booking.Period, kmPlan string) (Quote, error) {
 	if v.InMaintenance {
 		return Quote{}, booking.ErrVehicleInMaintenance
+	}
+	if !v.Listed {
+		return Quote{}, booking.ErrVehicleNotListed
 	}
 	days := p.Days()
 	if days < v.MinDays {

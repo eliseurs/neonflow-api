@@ -41,7 +41,7 @@ func seedDB(t *testing.T, db *sql.DB) seed {
 	q(&s.customer, `INSERT INTO customers (name, email) VALUES ('Ana Teste', 'ana@neonflow.test') RETURNING id`)
 	q(&s.client, `INSERT INTO users (name, email, password_hash, role, customer_id, email_verified_at) VALUES ('Ana', 'ana@neonflow.test', 'h', 'cliente', $1, now()) RETURNING id`, s.customer)
 	q(&s.other, `INSERT INTO users (name, email, password_hash, role) VALUES ('Sem confirmar', 'x@neonflow.test', 'h', 'cliente') RETURNING id`)
-	q(&s.vehicle, `INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents, deposit_cents) VALUES ('ABC1D23', 'Jetta Teste', 'economy', 'Dono', 5, 'manual', 20000, 35000) RETURNING id`)
+	q(&s.vehicle, `INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents, deposit_cents) VALUES ('aprovado', 'ABC1D23', 'Jetta Teste', 'economy', 'Dono', 5, 'manual', 20000, 35000) RETURNING id`)
 	_, err := db.ExecContext(ctx, `INSERT INTO partners (name, is_referrer, referral_code) VALUES ('Hotel', true, 'HTL234')`)
 	require.NoError(t, err)
 	return s
@@ -65,6 +65,14 @@ func TestSiteRequestRepository_Integration(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(20000), terms.DailyRateCents)
 	assert.Equal(t, int64(35000), *terms.DepositCents)
+	assert.True(t, terms.Listed)
+	_, err = db.ExecContext(ctx, `UPDATE vehicles SET listing_status = 'bloqueado' WHERE id = $1`, s.vehicle)
+	require.NoError(t, err)
+	blocked, err := repo.VehicleTerms(ctx, s.vehicle)
+	require.NoError(t, err)
+	assert.False(t, blocked.Listed, "carro bloqueado não tem orçamento (RN-01.11)")
+	_, err = db.ExecContext(ctx, `UPDATE vehicles SET listing_status = 'aprovado' WHERE id = $1`, s.vehicle)
+	require.NoError(t, err)
 	_, err = repo.VehicleTerms(ctx, "00000000-0000-0000-0000-000000000000")
 	assert.ErrorIs(t, err, booking.ErrVehicleNotFound)
 

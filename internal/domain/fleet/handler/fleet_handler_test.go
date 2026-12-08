@@ -24,12 +24,20 @@ func (f fakeService) Get(_ context.Context, id string) (fleet.Vehicle, error) {
 	return fleet.Vehicle{ID: id}, f.err
 }
 
-func (f fakeService) Create(_ context.Context, r fleet.VehicleRequest) (fleet.Vehicle, error) {
+func (f fakeService) Create(_ context.Context, r fleet.VehicleRequest, _ fleet.Actor) (fleet.Vehicle, error) {
 	return fleet.Vehicle{ID: "new", Plate: r.Plate}, f.err
 }
 
-func (f fakeService) Update(_ context.Context, id string, r fleet.VehicleRequest) (fleet.Vehicle, error) {
+func (f fakeService) Update(_ context.Context, id string, r fleet.VehicleRequest, _ fleet.Actor) (fleet.Vehicle, error) {
 	return fleet.Vehicle{ID: id, Plate: r.Plate}, f.err
+}
+
+func (f fakeService) SetListing(_ context.Context, id string, r fleet.ListingRequest, by fleet.Actor) (fleet.Vehicle, error) {
+	return fleet.Vehicle{ID: id, ListingStatus: r.Status, Owner: by.Role}, f.err
+}
+
+func (f fakeService) ListingEvents(context.Context, string) ([]fleet.ListingEvent, error) {
+	return []fleet.ListingEvent{{ToStatus: "aprovado", Reason: "ok"}}, f.err
 }
 
 func (f fakeService) Comparison(context.Context) ([]fleet.Stats, error) {
@@ -54,6 +62,8 @@ func do(svc fleet.Service, method, path, body string) *httptest.ResponseRecorder
 	r.GET("/vehicles/:id", h.Get)
 	r.POST("/vehicles", h.Create)
 	r.PUT("/vehicles/:id", h.Update)
+	r.POST("/vehicles/:id/listing", func(c *gin.Context) { c.Set("role", "admin"); h.SetListing(c) })
+	r.GET("/vehicles/:id/listing-events", h.ListingEvents)
 
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -90,6 +100,13 @@ func TestFleetHandler(t *testing.T) {
 		{"plano de km", fleet.ErrKmPlanIncomplete, http.MethodPost, "/vehicles", body, http.StatusBadRequest, "exige o limite"},
 		{"proprietário", fleet.ErrOwnerPartnerNotFound, http.MethodPut, "/vehicles/v1", body, http.StatusBadRequest, "parceiro proprietário"},
 		{"erro interno", errors.New("db"), http.MethodGet, "/vehicles", "", http.StatusInternalServerError, "erro interno"},
+		{"situação", nil, http.MethodPost, "/vehicles/v1/listing", `{"status":"aprovado"}`, http.StatusOK, `"owner":"admin"`},
+		{"situação json inválido", nil, http.MethodPost, "/vehicles/v1/listing", `{`, http.StatusBadRequest, "corpo da requisição inválido"},
+		{"situação sem permissão", fleet.ErrListingForbidden, http.MethodPost, "/vehicles/v1/listing", `{}`, http.StatusForbidden, "só o administrador"},
+		{"situação repetida", fleet.ErrListingUnchanged, http.MethodPost, "/vehicles/v1/listing", `{}`, http.StatusConflict, "já está nessa situação"},
+		{"situação sem motivo", fleet.ErrListingReasonRequired, http.MethodPost, "/vehicles/v1/listing", `{}`, http.StatusBadRequest, "informe o motivo"},
+		{"histórico", nil, http.MethodGet, "/vehicles/v1/listing-events", "", http.StatusOK, `"to_status":"aprovado"`},
+		{"histórico sem carro", fleet.ErrVehicleNotFound, http.MethodGet, "/vehicles/x/listing-events", "", http.StatusNotFound, "veículo não encontrado"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -31,10 +31,10 @@ func TestPayoutRepository_Integration(t *testing.T) {
 	insert(&ownerID, `INSERT INTO partners (name, is_owner, referral_code, owner_share_bp) VALUES ('Dono Teste', true, 'OWN234', 7000) RETURNING id`)
 	insert(&hotelID, `INSERT INTO partners (name, is_referrer, referral_code, commission_bp) VALUES ('Hotel Teste', true, 'HTL234', 1000) RETURNING id`)
 	insert(&newID, `INSERT INTO partners (name, is_referrer, referral_code) VALUES ('Sem Percentual', true, 'NEW234') RETURNING id`)
-	insert(&vehicleID, `INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents, owner_partner_id)
-		VALUES ('TST1A23', 'Sedã Parceiro', 'economy', 'Dono Teste', 5, 'manual', 15000, $1) RETURNING id`, ownerID)
-	insert(&ownVehicleID, `INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents)
-		VALUES ('TST2B34', 'Sedã Próprio', 'economy', 'Neon Flow', 5, 'manual', 15000) RETURNING id`)
+	insert(&vehicleID, `INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents, owner_partner_id)
+		VALUES ('aprovado', 'TST1A23', 'Sedã Parceiro', 'economy', 'Dono Teste', 5, 'manual', 15000, $1) RETURNING id`, ownerID)
+	insert(&ownVehicleID, `INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents)
+		VALUES ('aprovado', 'TST2B34', 'Sedã Próprio', 'economy', 'Neon Flow', 5, 'manual', 15000) RETURNING id`)
 
 	// Leva a reserva até "encerrada" (o repository não confere as conferências; isso é do serviço).
 	closeBooking := func(vehicle, start, end, referrer string, extras booking.Record) booking.Booking {

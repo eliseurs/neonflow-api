@@ -21,8 +21,8 @@ func seed(t *testing.T, db *sql.DB) (userID, vehicleID string) {
 	require.NoError(t, db.QueryRowContext(ctx,
 		`INSERT INTO users (name, email, password_hash, role) VALUES ('Central', 'central@neonflow.test', 'h', 'central') RETURNING id`).Scan(&userID))
 	require.NoError(t, db.QueryRowContext(ctx,
-		`INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents)
-		 VALUES ('TST1A23', 'Sedã Teste', 'economy', 'Parceiro Teste', 5, 'manual', 10000) RETURNING id`).Scan(&vehicleID))
+		`INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents)
+		 VALUES ('aprovado', 'TST1A23', 'Sedã Teste', 'economy', 'Parceiro Teste', 5, 'manual', 10000) RETURNING id`).Scan(&vehicleID))
 	return userID, vehicleID
 }
 
@@ -122,12 +122,23 @@ func TestBookingRepository_Errors(t *testing.T) {
 	_, err = repo.Create(ctx, booking.NewBooking{VehicleID: "nao-e-uuid", ClientName: "X", Period: p, CreatedBy: userID})
 	assert.ErrorIs(t, err, booking.ErrVehicleNotFound)
 
+	// RN-01.11: carro sem cadastro aprovado não aceita reserva e some da disponibilidade.
+	_, err = database.ExecContext(ctx, `UPDATE vehicles SET listing_status = 'pendente_seguro' WHERE id = $1`, vehicleID)
+	require.NoError(t, err)
+	_, err = repo.Create(ctx, booking.NewBooking{VehicleID: vehicleID, ClientName: "X", Period: p, CreatedBy: userID})
+	assert.ErrorIs(t, err, booking.ErrVehicleNotListed)
+	avail, err := repo.Available(ctx, p)
+	require.NoError(t, err)
+	assert.Empty(t, avail)
+	_, err = database.ExecContext(ctx, `UPDATE vehicles SET listing_status = 'aprovado' WHERE id = $1`, vehicleID)
+	require.NoError(t, err)
+
 	// RN-01.1: veículo em manutenção não aceita reserva e some da disponibilidade.
 	_, err = database.ExecContext(ctx, `UPDATE vehicles SET in_maintenance = true WHERE id = $1`, vehicleID)
 	require.NoError(t, err)
 	_, err = repo.Create(ctx, booking.NewBooking{VehicleID: vehicleID, ClientName: "X", Period: p, CreatedBy: userID})
 	assert.ErrorIs(t, err, booking.ErrVehicleInMaintenance)
-	avail, err := repo.Available(ctx, p)
+	avail, err = repo.Available(ctx, p)
 	require.NoError(t, err)
 	assert.Empty(t, avail)
 

@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"neonflow-api/internal/pkg/authz"
 )
 
 // Categorias aprovadas em 03/11/2026 (RN-01.4).
@@ -22,6 +24,29 @@ const (
 	StatusAguardandoChecklist = "aguardando_checklist"
 	StatusReservado           = "reservado"
 	StatusLivre               = "livre"
+)
+
+// Situação do cadastro (RN-01.11; spec V15 de 07/11/2026): só o carro aprovado aparece no site e aceita
+// reserva ou pedido. Não se mistura com o estado exibido acima nem com a etapa da reserva.
+const (
+	ListingPendenteTitularidade = "pendente_titularidade"
+	ListingPendenteAutorizacao  = "pendente_autorizacao"
+	ListingPendenteSeguro       = "pendente_seguro"
+	ListingPendenteVistoria     = "pendente_vistoria"
+	ListingAprovado             = "aprovado"
+	ListingBloqueado            = "bloqueado"
+)
+
+var Listings = []string{
+	ListingPendenteTitularidade, ListingPendenteAutorizacao, ListingPendenteSeguro,
+	ListingPendenteVistoria, ListingAprovado, ListingBloqueado,
+}
+
+// Motivos que o sistema grava sozinho no histórico da situação.
+const (
+	ReasonNewVehicle   = "cadastro novo"
+	ReasonOwnerChanged = "placa ou proprietário alterados: conferir de novo"
+	maxListingReason   = 500
 )
 
 // Combustíveis aceitos na ficha; vazio = não informado.
@@ -50,6 +75,7 @@ type Vehicle struct {
 	Gear           string `json:"gear"`
 	DailyRateCents int64  `json:"daily_rate_cents"`
 	InMaintenance  bool   `json:"in_maintenance"`
+	ListingStatus  string `json:"listing_status"`
 	// Caução (RN-06.4) e quilometragem (RN-02.18), configuráveis; nulo = não informado.
 	// Parceiro proprietário cadastrado (RN-07.4); Owner continua como nome livre.
 	OwnerPartnerID *string `json:"owner_partner_id"`
@@ -70,6 +96,45 @@ type Vehicle struct {
 	// Status e NextBooking vêm calculados nas leituras da frota; outras listas (disponibilidade) não os trazem.
 	Status      string       `json:"status,omitempty"`
 	NextBooking *NextBooking `json:"next_booking,omitempty"`
+}
+
+// Actor é quem muda a situação do cadastro: o papel vem do JWT e fica gravado no histórico.
+type Actor struct {
+	UserID string
+	Role   string
+}
+
+// ListingRequest muda a situação do cadastro. Só a aprovação dispensa o motivo.
+type ListingRequest struct {
+	Status string `json:"status"`
+	Reason string `json:"reason"`
+}
+
+// ListingEvent é uma linha do histórico da situação; UserID nulo = mudança feita pelo sistema.
+type ListingEvent struct {
+	FromStatus *string   `json:"from_status"`
+	ToStatus   string    `json:"to_status"`
+	Reason     string    `json:"reason"`
+	UserID     *string   `json:"user_id"`
+	Role       string    `json:"role"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+// Validate normaliza o pedido e confere a permissão: aprovar é só de quem tem frota.aprovar (RN-01.11).
+func (r ListingRequest) Validate(role string) (ListingRequest, error) {
+	r.Status = strings.ToLower(strings.TrimSpace(r.Status))
+	r.Reason = strings.TrimSpace(r.Reason)
+	switch {
+	case !contains(Listings, r.Status):
+		return r, ErrInvalidListing
+	case r.Status == ListingAprovado && !authz.Can(role, authz.FleetApprove):
+		return r, ErrListingForbidden
+	case r.Status != ListingAprovado && r.Reason == "":
+		return r, ErrListingReasonRequired
+	case len([]rune(r.Reason)) > maxListingReason:
+		return r, ErrListingReasonTooLong
+	}
+	return r, nil
 }
 
 // StatsWindow é o período do desempenho: os últimos 12 meses.

@@ -28,8 +28,8 @@ func TestDashboardRepository_Integration(t *testing.T) {
 		`INSERT INTO users (name, email, password_hash, role) VALUES ('Central', 'central@neonflow.test', 'h', 'central') RETURNING id`).Scan(&userID))
 	for i, dest := range []*string{&v1, &v2} {
 		require.NoError(t, database.QueryRowContext(ctx,
-			`INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents)
-			 VALUES ($1, 'Sedã Teste', 'economy', 'Neon Flow', 5, 'manual', 10000) RETURNING id`,
+			`INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents)
+			 VALUES ('aprovado', $1, 'Sedã Teste', 'economy', 'Neon Flow', 5, 'manual', 10000) RETURNING id`,
 			[]string{"TST1A23", "TST2B34"}[i]).Scan(dest))
 	}
 	create := func(vehicle, start, end string) booking.Booking {

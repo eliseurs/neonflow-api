@@ -152,7 +152,7 @@ func rentalReq() siterequest.CreateRequest {
 func ptr[T any](v T) *T { return &v }
 
 func TestCreate_Rental(t *testing.T) {
-	repo := &fakeRepo{account: clientAccount, terms: siterequest.VehicleTerms{Name: "Jetta", DailyRateCents: 20000, MinDays: 1}}
+	repo := &fakeRepo{account: clientAccount, terms: siterequest.VehicleTerms{Name: "Jetta", Listed: true, DailyRateCents: 20000, MinDays: 1}}
 	svc, _ := newSvc(repo)
 	_, err := svc.Create(context.Background(), "u1", rentalReq())
 	require.NoError(t, err)
@@ -169,7 +169,7 @@ func TestCreate_Rental(t *testing.T) {
 	_, err = svc.Create(context.Background(), "u1", rentalReq())
 	assert.ErrorIs(t, err, siterequest.ErrNoAccount)
 
-	svc, _ = newSvc(&fakeRepo{account: clientAccount, terms: siterequest.VehicleTerms{DailyRateCents: 1, MinDays: 5}})
+	svc, _ = newSvc(&fakeRepo{account: clientAccount, terms: siterequest.VehicleTerms{Listed: true, DailyRateCents: 1, MinDays: 5}})
 	_, err = svc.Create(context.Background(), "u1", rentalReq())
 	assert.ErrorIs(t, err, booking.ErrBelowMinDays)
 }
@@ -204,7 +204,7 @@ func rentalDetail() siterequest.Detail {
 }
 
 func TestConfirm_Rental(t *testing.T) {
-	repo := &fakeRepo{detail: rentalDetail(), terms: siterequest.VehicleTerms{DailyRateCents: 20000, MinDays: 1}}
+	repo := &fakeRepo{detail: rentalDetail(), terms: siterequest.VehicleTerms{Listed: true, DailyRateCents: 20000, MinDays: 1}}
 	svc, d := newSvc(repo)
 	r, err := svc.Confirm(context.Background(), "central", "r1", siterequest.ConfirmRequest{})
 	require.NoError(t, err)
@@ -221,13 +221,13 @@ func TestConfirm_Rental(t *testing.T) {
 
 func TestConfirm_Errors(t *testing.T) {
 	// A diária mudou depois do pedido: a central pede ajuste.
-	repo := &fakeRepo{detail: rentalDetail(), terms: siterequest.VehicleTerms{DailyRateCents: 25000, MinDays: 1}}
+	repo := &fakeRepo{detail: rentalDetail(), terms: siterequest.VehicleTerms{Listed: true, DailyRateCents: 25000, MinDays: 1}}
 	svc, _ := newSvc(repo)
 	_, err := svc.Confirm(context.Background(), "central", "r1", siterequest.ConfirmRequest{})
 	assert.ErrorIs(t, err, siterequest.ErrPriceChanged)
 
 	// O período foi ocupado por outra reserva: devolve o pedido a "solicitado".
-	repo = &fakeRepo{detail: rentalDetail(), terms: siterequest.VehicleTerms{DailyRateCents: 20000, MinDays: 1}}
+	repo = &fakeRepo{detail: rentalDetail(), terms: siterequest.VehicleTerms{Listed: true, DailyRateCents: 20000, MinDays: 1}}
 	svc, d := newSvc(repo)
 	d.bookings.err = booking.ErrPeriodUnavailable
 	_, err = svc.Confirm(context.Background(), "central", "r1", siterequest.ConfirmRequest{})
@@ -236,7 +236,7 @@ func TestConfirm_Errors(t *testing.T) {
 	assert.Empty(t, d.mail.sent)
 
 	// Dois cliques: o segundo não confirma.
-	repo = &fakeRepo{detail: rentalDetail(), terms: siterequest.VehicleTerms{DailyRateCents: 20000, MinDays: 1}, claimErr: siterequest.ErrStatusChanged}
+	repo = &fakeRepo{detail: rentalDetail(), terms: siterequest.VehicleTerms{Listed: true, DailyRateCents: 20000, MinDays: 1}, claimErr: siterequest.ErrStatusChanged}
 	svc, d = newSvc(repo)
 	_, err = svc.Confirm(context.Background(), "central", "r1", siterequest.ConfirmRequest{})
 	assert.ErrorIs(t, err, siterequest.ErrStatusChanged)
@@ -297,7 +297,7 @@ func TestAdjustAndRefuse(t *testing.T) {
 func TestClientRequests(t *testing.T) {
 	adjust := rentalDetail()
 	adjust.Status = siterequest.StatusAdjustment
-	repo := &fakeRepo{account: clientAccount, detail: adjust, terms: siterequest.VehicleTerms{DailyRateCents: 20000, MinDays: 1}}
+	repo := &fakeRepo{account: clientAccount, detail: adjust, terms: siterequest.VehicleTerms{Listed: true, DailyRateCents: 20000, MinDays: 1}}
 	svc, _ := newSvc(repo)
 
 	_, err := svc.Mine(context.Background(), "u1")
@@ -349,7 +349,7 @@ func TestListAndGet(t *testing.T) {
 }
 
 func TestQuote(t *testing.T) {
-	repo := &fakeRepo{terms: siterequest.VehicleTerms{DailyRateCents: 20000, MinDays: 1}}
+	repo := &fakeRepo{terms: siterequest.VehicleTerms{Listed: true, DailyRateCents: 20000, MinDays: 1}}
 	svc, _ := newSvc(repo)
 	q, err := svc.Quote(context.Background(), carID, "2026-12-10T10:00", "2026-12-12T10:00")
 	require.NoError(t, err)
@@ -363,7 +363,7 @@ func TestQuote(t *testing.T) {
 
 	_, err = svc.Quote(context.Background(), carID, "x", "y")
 	assert.ErrorIs(t, err, booking.ErrInvalidDate)
-	svc, _ = newSvc(&fakeRepo{terms: siterequest.VehicleTerms{DailyRateCents: 1, MinDays: 5}})
+	svc, _ = newSvc(&fakeRepo{terms: siterequest.VehicleTerms{Listed: true, DailyRateCents: 1, MinDays: 5}})
 	_, err = svc.Quote(context.Background(), carID, "2026-12-10T10:00", "2026-12-12T10:00")
 	assert.ErrorIs(t, err, booking.ErrBelowMinDays)
 }
@@ -372,7 +372,7 @@ var guestReq = siterequest.GuestRequest{Name: " Bia Teste ", Email: " BIA@neonfl
 	VehicleID: carID, StartAt: "2026-12-10T10:00", EndAt: "2026-12-12T10:00"}
 
 func TestGuest(t *testing.T) {
-	repo := &fakeRepo{terms: siterequest.VehicleTerms{Name: "Jetta", DailyRateCents: 20000, MinDays: 1}, guest: siterequest.Guest{UserID: "u9", Name: "Bia Teste"}}
+	repo := &fakeRepo{terms: siterequest.VehicleTerms{Name: "Jetta", Listed: true, DailyRateCents: 20000, MinDays: 1}, guest: siterequest.Guest{UserID: "u9", Name: "Bia Teste"}}
 	svc, d := newSvc(repo)
 	require.NoError(t, svc.Guest(context.Background(), guestReq))
 	assert.Equal(t, siterequest.StatusAwaitingEmail, repo.created.Status, "a central só vê depois do clique no e-mail")
@@ -405,13 +405,13 @@ func TestGuest_Errors(t *testing.T) {
 	bad.WhatsApp = "1"
 	assert.ErrorIs(t, svc.Guest(context.Background(), bad), siterequest.ErrInvalidWhatsApp)
 
-	svc, _ = newSvc(&fakeRepo{terms: siterequest.VehicleTerms{DailyRateCents: 1, MinDays: 1}, taken: true})
+	svc, _ = newSvc(&fakeRepo{terms: siterequest.VehicleTerms{Listed: true, DailyRateCents: 1, MinDays: 1}, taken: true})
 	assert.ErrorIs(t, svc.Guest(context.Background(), guestReq), booking.ErrPeriodUnavailable)
 
-	svc, _ = newSvc(&fakeRepo{terms: siterequest.VehicleTerms{DailyRateCents: 1, MinDays: 1}, guestErr: siterequest.ErrEmailInUse})
+	svc, _ = newSvc(&fakeRepo{terms: siterequest.VehicleTerms{Listed: true, DailyRateCents: 1, MinDays: 1}, guestErr: siterequest.ErrEmailInUse})
 	assert.ErrorIs(t, svc.Guest(context.Background(), guestReq), siterequest.ErrEmailInUse)
 
-	svc, d := newSvc(&fakeRepo{terms: siterequest.VehicleTerms{DailyRateCents: 1, MinDays: 1}})
+	svc, d := newSvc(&fakeRepo{terms: siterequest.VehicleTerms{Listed: true, DailyRateCents: 1, MinDays: 1}})
 	d.mail.err = errors.New("resend: 403")
 	assert.ErrorIs(t, svc.Guest(context.Background(), guestReq), siterequest.ErrSendFailed)
 	assert.Equal(t, []string{"site request email failed"}, d.log.msgs)

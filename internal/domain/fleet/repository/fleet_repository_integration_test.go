@@ -24,17 +24,17 @@ func TestFleetRepository_Integration(t *testing.T) {
 
 	req := fleet.VehicleRequest{Plate: "TST1A23", Name: "Sedã Teste", Category: "economy", Owner: "Parceiro Teste",
 		Seats: 5, Gear: "manual", DailyRateCents: 10000}
-	created, err := repo.Create(ctx, req)
+	created, err := repo.Create(ctx, req, fleet.Actor{})
 	require.NoError(t, err)
 	assert.NotEmpty(t, created.ID)
 	assert.False(t, created.InMaintenance)
 
-	_, err = repo.Create(ctx, req)
+	_, err = repo.Create(ctx, req, fleet.Actor{})
 	assert.ErrorIs(t, err, fleet.ErrPlateTaken)
 
 	bad := req
 	bad.Plate, bad.Category = "TST9Z99", "luxo"
-	_, err = repo.Create(ctx, bad)
+	_, err = repo.Create(ctx, bad, fleet.Actor{})
 	assert.Error(t, err, "CHECK de categoria no banco")
 	assert.NotErrorIs(t, err, fleet.ErrPlateTaken)
 
@@ -43,7 +43,7 @@ func TestFleetRepository_Integration(t *testing.T) {
 
 	deposit, limit, extraKm := int64(150000), 200, int64(150)
 	req.DepositCents, req.KmLimitPerDay, req.ExtraKmCents = &deposit, &limit, &extraKm
-	withKm, err := repo.Update(ctx, created.ID, req)
+	withKm, err := repo.Update(ctx, created.ID, req, fleet.Actor{})
 	require.NoError(t, err)
 	assert.Equal(t, int64(150000), *withKm.DepositCents)
 	assert.Equal(t, 200, *withKm.KmLimitPerDay)
@@ -54,18 +54,18 @@ func TestFleetRepository_Integration(t *testing.T) {
 	require.NoError(t, database.QueryRowContext(ctx,
 		`INSERT INTO partners (name, is_owner, referral_code) VALUES ('Parceiro Teste', true, 'OWN234') RETURNING id`).Scan(&partnerID))
 	req.OwnerPartnerID = &partnerID
-	owned, err := repo.Update(ctx, created.ID, req)
+	owned, err := repo.Update(ctx, created.ID, req, fleet.Actor{})
 	require.NoError(t, err)
 	assert.Equal(t, partnerID, *owned.OwnerPartnerID)
 	missing := "00000000-0000-0000-0000-000000000000"
 	req.OwnerPartnerID = &missing
-	_, err = repo.Update(ctx, created.ID, req)
+	_, err = repo.Update(ctx, created.ID, req, fleet.Actor{})
 	assert.ErrorIs(t, err, fleet.ErrOwnerPartnerNotFound)
 	req.OwnerPartnerID = nil
 
 	// Limite sem valor do km é aceito pelo banco (V10); valor sem limite, não.
 	req.ExtraKmCents = nil
-	onlyLimit, err := repo.Update(ctx, created.ID, req)
+	onlyLimit, err := repo.Update(ctx, created.ID, req, fleet.Actor{})
 	require.NoError(t, err)
 	assert.Equal(t, 200, *onlyLimit.KmLimitPerDay)
 	assert.Nil(t, onlyLimit.ExtraKmCents)
@@ -75,7 +75,7 @@ func TestFleetRepository_Integration(t *testing.T) {
 	req.DepositCents, req.KmLimitPerDay, req.ExtraKmCents = nil, nil, nil
 	req.InMaintenance = true
 	req.DailyRateCents = 12000
-	updated, err := repo.Update(ctx, created.ID, req)
+	updated, err := repo.Update(ctx, created.ID, req, fleet.Actor{})
 	require.NoError(t, err)
 	assert.True(t, updated.InMaintenance)
 	assert.Nil(t, updated.KmLimitPerDay, "PUT substitui: sem km, volta a nulo")
@@ -94,7 +94,7 @@ func TestFleetRepository_Integration(t *testing.T) {
 	assert.ErrorIs(t, err, fleet.ErrVehicleNotFound)
 	_, err = repo.FindByID(ctx, "nao-e-uuid")
 	assert.ErrorIs(t, err, fleet.ErrVehicleNotFound)
-	_, err = repo.Update(ctx, "00000000-0000-0000-0000-000000000000", req)
+	_, err = repo.Update(ctx, "00000000-0000-0000-0000-000000000000", req, fleet.Actor{})
 	assert.ErrorIs(t, err, fleet.ErrVehicleNotFound)
 
 	require.NoError(t, database.Close())
@@ -109,7 +109,7 @@ func TestFleetRepository_Status(t *testing.T) {
 
 	vehicle := func(plate string, maintenance bool) string {
 		v, err := repo.Create(ctx, fleet.VehicleRequest{Plate: plate, Name: "Carro " + plate, Category: "economy",
-			Owner: "Parceiro Teste", Seats: 5, Gear: "manual", DailyRateCents: 10000, InMaintenance: maintenance})
+			Owner: "Parceiro Teste", Seats: 5, Gear: "manual", DailyRateCents: 10000, InMaintenance: maintenance}, fleet.Actor{})
 		require.NoError(t, err)
 		return v.ID
 	}

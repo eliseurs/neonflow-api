@@ -2,9 +2,29 @@
 
 ---
 
+## Em andamento — Conformidade do cadastro do veículo com as minutas V15
+
+Plano: `docs/plano-conformidade-cadastro-veiculo.md` (07/12/2026). Fase 1 feita (entrada abaixo). Faltam as fases 2 a 5 (PEN-80): papéis do veículo (PEN-70), provas documentais (PEN-48, PEN-71), prestador por módulo do Contrato 02 e fornecedor na reserva e nos quadros das Ordens 04 e 05 (PEN-67).
+
+---
+
 ## Em andamento — Ciclo de reserva persistente
 
 Plano: `docs/plano-reserva-persistente.md`. Núcleo implementado na API em 05/11/2026 (entrada abaixo). Falta: horário e fuso (PEN-29), dados e documentos do cliente (PEN-48), isolamento por tenant (PEN-49), multa e estorno do cancelamento (RN-02.21, PEN-05), estado do veículo com reservas futuras (RN-01.3, PEN-28), limite de km e itens do checklist configuráveis (RN-02.18, RN-01.6) e as telas no `neonflow-app`.
+
+---
+
+## [2026-12-07] — Situação do cadastro do veículo (RN-01.11)
+
+Fase 1 do plano de conformidade com as minutas V15 (01 §6.4, 02 A.2, 04 §2.3(c): sem comprovação, bloquear publicação). Decisões do fundador no CLI: só o admin aprova; a frota própria entra aprovada e o carro de parceiro em verificação; trocar placa ou proprietário devolve para verificação.
+
+- `V26_situacao_cadastro_veiculo`: `vehicles.listing_status` (seis situações da spec V15, padrão `pendente_titularidade`) e `vehicle_listing_events`, só de inclusão (trigger recusa `UPDATE` e `DELETE`). Situação inicial conforme a decisão, com evento. Down testado.
+- `POST /api/vehicles/:id/listing` (`{status, reason}`) e `GET /api/vehicles/:id/listing-events`. A aprovação exige a permissão nova `frota.aprovar` (só admin, 403); as demais situações exigem motivo; mesma situação 409. A mudança trava o veículo (`FOR UPDATE`; a reserva o lê com `FOR SHARE`) e grava autor, papel e motivo.
+- Cadastro novo nasce em `pendente_titularidade`; `PUT /api/vehicles/:id` que troca placa ou proprietário de carro aprovado o devolve para verificação, com evento.
+- Trava: site público (`publicCar`), disponibilidade, criação da reserva (`ErrVehicleNotListed`, 409 "veículo não liberado para locação"), orçamento e pedido do site e confirmação do pedido pela central. Transfer não usa a trava (Contrato 02 C.3).
+- `listing_status` em `GET /api/vehicles` e na área do parceiro (carros do proprietário).
+- Testes: validação, serviço, handler, rota e integração (transições, histórico só de inclusão, preenchimento da V26 e down, reserva, disponibilidade, site e orçamento recusados). Fixtures de veículo inseridas por SQL agora declaram `listing_status = 'aprovado'`. Cobertura de `internal/`: 95,0%.
+- Regras: RN-01.11 nova; RN-05.10 com `frota.aprovar`; PEN-80 nova; `docs/decisoes.md` e plano atualizados.
 
 ---
 

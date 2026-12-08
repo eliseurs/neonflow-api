@@ -28,8 +28,8 @@ func TestTermsRepository_Integration(t *testing.T) {
 	var userID, vehicleID string
 	require.NoError(t, database.QueryRowContext(ctx,
 		`INSERT INTO users (name, email, password_hash, role) VALUES ('Admin', 'admin@neonflow.test', 'h', 'admin') RETURNING id`).Scan(&userID))
-	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents)
-		VALUES ('TST1A23', 'Sedã Teste', 'economy', 'Neon Flow', 5, 'manual', 10000) RETURNING id`).Scan(&vehicleID))
+	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents)
+		VALUES ('aprovado', 'TST1A23', 'Sedã Teste', 'economy', 'Neon Flow', 5, 'manual', 10000) RETURNING id`).Scan(&vehicleID))
 	p, err := booking.ParsePeriod("2026-12-10T10:00", "2026-12-12T10:00")
 	require.NoError(t, err)
 	b, err := bookings.Create(ctx, booking.NewBooking{VehicleID: vehicleID, ClientName: "Cliente Teste", Period: p, CreatedBy: userID})
@@ -131,8 +131,8 @@ func TestTermsRepository_Order(t *testing.T) {
 	var adminID, vehicleID string
 	require.NoError(t, database.QueryRowContext(ctx,
 		`INSERT INTO users (name, email, password_hash, role) VALUES ('Admin', 'admin@neonflow.test', 'h', 'admin') RETURNING id`).Scan(&adminID))
-	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents, deposit_cents, km_limit_per_day, extra_km_cents)
-		VALUES ('TST1A23', 'Sedã Teste', 'economy', 'Neon Flow', 5, 'manual', 10000, 35000, 200, 150) RETURNING id`).Scan(&vehicleID))
+	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents, deposit_cents, km_limit_per_day, extra_km_cents)
+		VALUES ('aprovado', 'TST1A23', 'Sedã Teste', 'economy', 'Neon Flow', 5, 'manual', 10000, 35000, 200, 150) RETURNING id`).Scan(&vehicleID))
 	p, err := booking.ParsePeriod("2026-12-10T10:00", "2026-12-12T10:00")
 	require.NoError(t, err)
 	b, err := bookings.Create(ctx, booking.NewBooking{VehicleID: vehicleID, ClientName: "Cliente Teste", Period: p, KmPlan: booking.KmPlanLimitado, CreatedBy: adminID})

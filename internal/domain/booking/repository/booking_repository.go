@@ -57,7 +57,8 @@ const (
 		ORDER BY created_at, id
 	`
 	queryLockVehicle = `
-				SELECT daily_rate_cents, in_maintenance, deposit_cents, km_limit_per_day, extra_km_cents, coalesce(min_days, 1)
+				SELECT daily_rate_cents, in_maintenance, deposit_cents, km_limit_per_day, extra_km_cents, coalesce(min_days, 1),
+		       listing_status
 		FROM vehicles
 		WHERE id = $1
 		FOR SHARE
@@ -136,6 +137,7 @@ const (
 		       v.created_at, v.updated_at
 		FROM vehicles v
 				WHERE NOT v.in_maintenance
+		  AND v.listing_status = 'aprovado' -- só carro com cadastro aprovado (RN-01.11)
 		  AND coalesce(v.min_days, 1) <= $3 -- o período cobre o mínimo de diárias do carro (RN-02.32)
 		  AND NOT EXISTS (
 			SELECT 1 FROM bookings b
@@ -235,12 +237,16 @@ func (r *BookingRepository) Create(ctx context.Context, n booking.NewBooking) (b
 		var deposit, extraKm sql.NullInt64
 		var kmLimit sql.NullInt32
 		var minDays int
-		err := tx.QueryRowContext(ctx, queryLockVehicle, n.VehicleID).Scan(&rate, &inMaintenance, &deposit, &kmLimit, &extraKm, &minDays)
+		var listing string
+		err := tx.QueryRowContext(ctx, queryLockVehicle, n.VehicleID).Scan(&rate, &inMaintenance, &deposit, &kmLimit, &extraKm, &minDays, &listing)
 		if err := mapError(err, booking.ErrVehicleNotFound, "lock vehicle"); err != nil {
 			return err
 		}
 		if inMaintenance {
 			return booking.ErrVehicleInMaintenance // RN-01.1
+		}
+		if listing != "aprovado" {
+			return booking.ErrVehicleNotListed // RN-01.11
 		}
 		if n.Period.Days() < minDays {
 			return booking.MinDaysError{Min: minDays} // RN-02.32

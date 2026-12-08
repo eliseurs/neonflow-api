@@ -14,6 +14,8 @@ import (
 
 type fakeRepo struct {
 	saved    fleet.VehicleRequest
+	by       fleet.Actor
+	listing  fleet.ListingRequest
 	id       string
 	statsID  string
 	since    time.Time
@@ -37,14 +39,23 @@ func (f *fakeRepo) FindByID(_ context.Context, id string) (fleet.Vehicle, error)
 	return fleet.Vehicle{ID: id}, nil
 }
 
-func (f *fakeRepo) Create(_ context.Context, v fleet.VehicleRequest) (fleet.Vehicle, error) {
-	f.saved = v
+func (f *fakeRepo) Create(_ context.Context, v fleet.VehicleRequest, by fleet.Actor) (fleet.Vehicle, error) {
+	f.saved, f.by = v, by
 	return fleet.Vehicle{ID: "new", Plate: v.Plate}, nil
 }
 
-func (f *fakeRepo) Update(_ context.Context, id string, v fleet.VehicleRequest) (fleet.Vehicle, error) {
-	f.saved, f.id = v, id
+func (f *fakeRepo) Update(_ context.Context, id string, v fleet.VehicleRequest, by fleet.Actor) (fleet.Vehicle, error) {
+	f.saved, f.id, f.by = v, id, by
 	return fleet.Vehicle{ID: id, Plate: v.Plate}, nil
+}
+
+func (f *fakeRepo) SetListing(_ context.Context, id string, req fleet.ListingRequest, by fleet.Actor) (fleet.Vehicle, error) {
+	f.listing, f.id, f.by = req, id, by
+	return fleet.Vehicle{ID: id, ListingStatus: req.Status}, nil
+}
+
+func (f *fakeRepo) ListingEvents(_ context.Context, id string) ([]fleet.ListingEvent, error) {
+	return []fleet.ListingEvent{{ToStatus: fleet.ListingAprovado}}, nil
 }
 
 func request() fleet.VehicleRequest {
@@ -66,20 +77,21 @@ func TestFleetService(t *testing.T) {
 	_, err = svc.Get(ctx, "x")
 	assert.ErrorIs(t, err, fleet.ErrVehicleNotFound)
 
-	v, err := svc.Create(ctx, request())
+	v, err := svc.Create(ctx, request(), fleet.Actor{UserID: "u1", Role: "central"})
 	require.NoError(t, err)
 	assert.Equal(t, "TST1A23", v.Plate, "repository recebe a placa normalizada")
 	assert.Equal(t, "TST1A23", repo.saved.Plate)
+	assert.Equal(t, "u1", repo.by.UserID, "o ator chega ao histórico")
 
-	_, err = svc.Update(ctx, "v1", request())
+	_, err = svc.Update(ctx, "v1", request(), fleet.Actor{})
 	require.NoError(t, err)
 	assert.Equal(t, "v1", repo.id)
 
 	bad := request()
 	bad.DailyRateCents = 0
-	_, err = svc.Create(ctx, bad)
+	_, err = svc.Create(ctx, bad, fleet.Actor{})
 	assert.ErrorIs(t, err, fleet.ErrInvalidDailyRate)
-	_, err = svc.Update(ctx, "v1", bad)
+	_, err = svc.Update(ctx, "v1", bad, fleet.Actor{})
 	assert.ErrorIs(t, err, fleet.ErrInvalidDailyRate)
 }
 
@@ -107,4 +119,33 @@ func TestFleetService_Stats(t *testing.T) {
 	repo.statsErr = errors.New("db")
 	_, err = svc.VehicleStats(ctx, "v1")
 	assert.Error(t, err)
+}
+
+func TestFleetService_Listing(t *testing.T) {
+	ctx := context.Background()
+	repo := &fakeRepo{}
+	svc := NewFleetService(repo)
+	admin := fleet.Actor{UserID: "u1", Role: "admin"}
+	central := fleet.Actor{UserID: "u2", Role: "central"}
+
+	v, err := svc.SetListing(ctx, "v1", fleet.ListingRequest{Status: " APROVADO "}, admin)
+	require.NoError(t, err)
+	assert.Equal(t, fleet.ListingAprovado, v.ListingStatus, "status normalizado")
+	assert.Equal(t, admin, repo.by)
+
+	_, err = svc.SetListing(ctx, "v1", fleet.ListingRequest{Status: "aprovado"}, central)
+	assert.ErrorIs(t, err, fleet.ErrListingForbidden, "só o admin aprova (RN-01.11)")
+
+	_, err = svc.SetListing(ctx, "v1", fleet.ListingRequest{Status: "bloqueado", Reason: " seguro vencido "}, central)
+	require.NoError(t, err, "a central bloqueia")
+	assert.Equal(t, "seguro vencido", repo.listing.Reason)
+
+	_, err = svc.SetListing(ctx, "v1", fleet.ListingRequest{Status: "bloqueado"}, central)
+	assert.ErrorIs(t, err, fleet.ErrListingReasonRequired)
+
+	events, err := svc.ListingEvents(ctx, "v1")
+	require.NoError(t, err)
+	assert.Len(t, events, 1)
+	_, err = svc.ListingEvents(ctx, "x")
+	assert.ErrorIs(t, err, fleet.ErrVehicleNotFound)
 }

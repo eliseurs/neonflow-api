@@ -27,7 +27,7 @@ const (
 		SELECT v.id, v.plate, v.name, v.category, v.owner, v.seats, v.gear, v.daily_rate_cents,
 		       		       v.in_maintenance, v.deposit_cents, v.km_limit_per_day, v.extra_km_cents, v.owner_partner_id,
 		       v.year, v.color, v.fuel, v.doors, array_to_json(v.features), v.description, v.min_days,
-		       v.created_at, v.updated_at,
+		       v.listing_status, v.created_at, v.updated_at,
 		       CASE
 		           WHEN v.in_maintenance THEN 'manutencao'
 		           WHEN EXISTS (SELECT 1 FROM bookings b WHERE b.vehicle_id = v.id AND b.stage = 'em_locacao') THEN 'em_locacao'
@@ -56,7 +56,7 @@ const (
 		                      		                      deposit_cents, km_limit_per_day, extra_km_cents, owner_partner_id,
 		                      year, color, fuel, doors, features, description, min_days)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
-		RETURNING id`
+		RETURNING id, listing_status`
 	queryUpdate = `
 		UPDATE vehicles
 		SET plate = $2, name = $3, category = $4, owner = $5, seats = $6, gear = $7,
@@ -65,6 +65,16 @@ const (
 		    year = $14, color = $15, fuel = $16, doors = $17, features = $18, description = $19, min_days = $20, updated_at = now()
 		WHERE id = $1
 		RETURNING id`
+	queryLockListing = `SELECT plate, owner_partner_id, listing_status FROM vehicles WHERE id = $1 FOR UPDATE`
+	querySetListing  = `UPDATE vehicles SET listing_status = $2, updated_at = now() WHERE id = $1`
+	queryAddListing  = `
+		INSERT INTO vehicle_listing_events (vehicle_id, from_status, to_status, reason, user_id, role)
+		VALUES ($1, $2, $3, $4, NULLIF($5, '')::uuid, $6)`
+	queryListingEvents = `
+		SELECT from_status, to_status, reason, user_id, role, created_at
+		FROM vehicle_listing_events
+		WHERE vehicle_id = $1
+		ORDER BY created_at, id`
 )
 
 // queryStats: reservas confirmadas em diante com retirada no período; ocupação pelas horas com o carro
@@ -165,27 +175,129 @@ func (r *FleetRepository) Stats(ctx context.Context, id string, since time.Time)
 }
 
 // Create e Update devolvem o veículo relido, já com o estado calculado.
-func (r *FleetRepository) Create(ctx context.Context, n fleet.VehicleRequest) (fleet.Vehicle, error) {
+func (r *FleetRepository) Create(ctx context.Context, n fleet.VehicleRequest, by fleet.Actor) (fleet.Vehicle, error) {
 	var id string
-	err := r.db.QueryRowContext(ctx, queryCreate,
-		n.Plate, n.Name, n.Category, n.Owner, n.Seats, n.Gear, n.DailyRateCents, n.InMaintenance,
-		n.DepositCents, n.KmLimitPerDay, n.ExtraKmCents, n.OwnerPartnerID,
-		n.Year, n.Color, n.Fuel, n.Doors, features(n.Features), n.Description, n.MinDays).Scan(&id)
-	if err := mapError(err, "create vehicle"); err != nil {
+	err := r.inTx(ctx, func(tx *sql.Tx) error {
+		var status string
+		err := tx.QueryRowContext(ctx, queryCreate,
+			n.Plate, n.Name, n.Category, n.Owner, n.Seats, n.Gear, n.DailyRateCents, n.InMaintenance,
+			n.DepositCents, n.KmLimitPerDay, n.ExtraKmCents, n.OwnerPartnerID,
+			n.Year, n.Color, n.Fuel, n.Doors, features(n.Features), n.Description, n.MinDays).Scan(&id, &status)
+		if err := mapError(err, "create vehicle"); err != nil {
+			return err
+		}
+		return addListing(ctx, tx, id, nil, status, fleet.ReasonNewVehicle, by)
+	})
+	if err != nil {
 		return fleet.Vehicle{}, err
 	}
 	return r.FindByID(ctx, id)
 }
 
-func (r *FleetRepository) Update(ctx context.Context, id string, n fleet.VehicleRequest) (fleet.Vehicle, error) {
-	err := r.db.QueryRowContext(ctx, queryUpdate,
-		id, n.Plate, n.Name, n.Category, n.Owner, n.Seats, n.Gear, n.DailyRateCents, n.InMaintenance,
-		n.DepositCents, n.KmLimitPerDay, n.ExtraKmCents, n.OwnerPartnerID,
-		n.Year, n.Color, n.Fuel, n.Doors, features(n.Features), n.Description, n.MinDays).Scan(&id)
-	if err := mapError(err, "update vehicle"); err != nil {
+// Update devolve para verificação o carro aprovado que trocou de placa ou de proprietário (RN-01.11).
+func (r *FleetRepository) Update(ctx context.Context, id string, n fleet.VehicleRequest, by fleet.Actor) (fleet.Vehicle, error) {
+	err := r.inTx(ctx, func(tx *sql.Tx) error {
+		var plate, status string
+		var owner sql.NullString
+		if err := mapError(tx.QueryRowContext(ctx, queryLockListing, id).Scan(&plate, &owner, &status), "lock vehicle"); err != nil {
+			return err
+		}
+		err := tx.QueryRowContext(ctx, queryUpdate,
+			id, n.Plate, n.Name, n.Category, n.Owner, n.Seats, n.Gear, n.DailyRateCents, n.InMaintenance,
+			n.DepositCents, n.KmLimitPerDay, n.ExtraKmCents, n.OwnerPartnerID,
+			n.Year, n.Color, n.Fuel, n.Doors, features(n.Features), n.Description, n.MinDays).Scan(&id)
+		if err := mapError(err, "update vehicle"); err != nil {
+			return err
+		}
+		newOwner := ""
+		if n.OwnerPartnerID != nil {
+			newOwner = *n.OwnerPartnerID
+		}
+		if status != fleet.ListingAprovado || (plate == n.Plate && owner.String == newOwner) {
+			return nil
+		}
+		return setListing(ctx, tx, id, status, fleet.ListingPendenteTitularidade, fleet.ReasonOwnerChanged, by)
+	})
+	if err != nil {
 		return fleet.Vehicle{}, err
 	}
 	return r.FindByID(ctx, id)
+}
+
+// SetListing trava o veículo (a reserva o lê com FOR SHARE), confere a situação atual e grava o histórico.
+func (r *FleetRepository) SetListing(ctx context.Context, id string, req fleet.ListingRequest, by fleet.Actor) (fleet.Vehicle, error) {
+	err := r.inTx(ctx, func(tx *sql.Tx) error {
+		var plate, status string
+		var owner sql.NullString
+		if err := mapError(tx.QueryRowContext(ctx, queryLockListing, id).Scan(&plate, &owner, &status), "lock vehicle"); err != nil {
+			return err
+		}
+		if status == req.Status {
+			return fleet.ErrListingUnchanged
+		}
+		return setListing(ctx, tx, id, status, req.Status, req.Reason, by)
+	})
+	if err != nil {
+		return fleet.Vehicle{}, err
+	}
+	return r.FindByID(ctx, id)
+}
+
+func (r *FleetRepository) ListingEvents(ctx context.Context, id string) ([]fleet.ListingEvent, error) {
+	rows, err := r.db.QueryContext(ctx, queryListingEvents, id)
+	if err != nil {
+		return nil, mapError(err, "listing events")
+	}
+	defer rows.Close() //nolint:errcheck
+
+	list := []fleet.ListingEvent{}
+	for rows.Next() {
+		var e fleet.ListingEvent
+		var from, user sql.NullString
+		if err := rows.Scan(&from, &e.ToStatus, &e.Reason, &user, &e.Role, &e.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan listing event: %w", err)
+		}
+		if from.Valid {
+			e.FromStatus = &from.String
+		}
+		if user.Valid {
+			e.UserID = &user.String
+		}
+		list = append(list, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("listing events: %w", err)
+	}
+	return list, nil
+}
+
+func setListing(ctx context.Context, tx *sql.Tx, id, from, to, reason string, by fleet.Actor) error {
+	if _, err := tx.ExecContext(ctx, querySetListing, id, to); err != nil {
+		return fmt.Errorf("set listing: %w", err)
+	}
+	return addListing(ctx, tx, id, &from, to, reason, by)
+}
+
+func addListing(ctx context.Context, tx *sql.Tx, id string, from *string, to, reason string, by fleet.Actor) error {
+	if _, err := tx.ExecContext(ctx, queryAddListing, id, from, to, reason, by.UserID, by.Role); err != nil {
+		return fmt.Errorf("add listing event: %w", err)
+	}
+	return nil
+}
+
+func (r *FleetRepository) inTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin: %w", err)
+	}
+	if err := fn(tx); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	return nil
 }
 
 func scanVehicle(s scanner) (fleet.Vehicle, error) {
@@ -199,7 +311,7 @@ func scanVehicle(s scanner) (fleet.Vehicle, error) {
 	var featuresJSON []byte
 	err := s.Scan(&v.ID, &v.Plate, &v.Name, &v.Category, &v.Owner, &v.Seats, &v.Gear,
 		&v.DailyRateCents, &v.InMaintenance, &deposit, &kmLimit, &extraKm, &ownerPartner,
-		&year, &v.Color, &v.Fuel, &doors, &featuresJSON, &v.Description, &minDays, &v.CreatedAt, &v.UpdatedAt,
+		&year, &v.Color, &v.Fuel, &doors, &featuresJSON, &v.Description, &minDays, &v.ListingStatus, &v.CreatedAt, &v.UpdatedAt,
 		&v.Status, &nbID, &nbClient, &nbStart, &nbEnd, &nbStage)
 	if err != nil {
 		return v, err

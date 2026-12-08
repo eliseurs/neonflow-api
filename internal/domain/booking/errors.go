@@ -6,6 +6,8 @@ var (
 	ErrBookingNotFound      = errors.New("reserva não encontrada")
 	ErrVehicleNotFound      = errors.New("veículo não encontrado")
 	ErrVehicleInMaintenance = errors.New("veículo em manutenção não aceita reservas")
+	// ErrVehicleNotListed: o cadastro do carro não foi aprovado (RN-01.11).
+	ErrVehicleNotListed     = errors.New("veículo não liberado para locação")
 	ErrPeriodUnavailable    = errors.New("período indisponível para este veículo")
 	ErrVehicleRequired      = errors.New("veículo é obrigatório")
 	ErrClientNameRequired   = errors.New("nome do cliente é obrigatório")

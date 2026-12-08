@@ -46,8 +46,8 @@ func TestTransferRepository_Integration(t *testing.T) {
 	// Quem pode dirigir: motoristas e proprietários ativos (o motorista nem sempre é o dono do carro).
 	var ownerID, vehicleID string
 	insert(&ownerID, `INSERT INTO partners (name, is_owner, referral_code, whatsapp) VALUES ('Dono Teste', true, 'OWN234', '5554999990000') RETURNING id`)
-	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents, owner_partner_id)
-		VALUES ('TST1A23', 'Sedã Teste', 'premium', 'Dono Teste', 5, 'automatico', 10000, $1) RETURNING id`, ownerID).Scan(&vehicleID))
+	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents, owner_partner_id)
+		VALUES ('aprovado', 'TST1A23', 'Sedã Teste', 'premium', 'Dono Teste', 5, 'automatico', 10000, $1) RETURNING id`, ownerID).Scan(&vehicleID))
 	drivers, err := repo.Drivers(ctx, tr.ID)
 	require.NoError(t, err)
 	require.Len(t, drivers, 2, "motorista ativo e proprietário; indicador e inativo ficam fora")
