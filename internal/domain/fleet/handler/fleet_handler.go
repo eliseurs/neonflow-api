@@ -66,7 +66,7 @@ func (h *FleetHandler) Create(c *gin.Context) {
 		api.RespondError(c, http.StatusBadRequest, "corpo da requisição inválido")
 		return
 	}
-	v, err := h.svc.Create(c.Request.Context(), req)
+	v, err := h.svc.Create(c.Request.Context(), req, actor(c))
 	if err != nil {
 		h.fail(c, "create vehicle failed", err)
 		return
@@ -81,7 +81,7 @@ func (h *FleetHandler) Update(c *gin.Context) {
 		api.RespondError(c, http.StatusBadRequest, "corpo da requisição inválido")
 		return
 	}
-	v, err := h.svc.Update(c.Request.Context(), c.Param("id"), req)
+	v, err := h.svc.Update(c.Request.Context(), c.Param("id"), req, actor(c))
 	if err != nil {
 		h.fail(c, "update vehicle failed", err)
 		return
@@ -89,10 +89,43 @@ func (h *FleetHandler) Update(c *gin.Context) {
 	api.Respond(c, http.StatusOK, v)
 }
 
+// SetListing godoc: POST /api/vehicles/:id/listing (situação do cadastro, RN-01.11)
+func (h *FleetHandler) SetListing(c *gin.Context) {
+	var req fleet.ListingRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		api.RespondError(c, http.StatusBadRequest, "corpo da requisição inválido")
+		return
+	}
+	v, err := h.svc.SetListing(c.Request.Context(), c.Param("id"), req, actor(c))
+	if err != nil {
+		h.fail(c, "set listing failed", err)
+		return
+	}
+	api.Respond(c, http.StatusOK, v)
+}
+
+// ListingEvents godoc: GET /api/vehicles/:id/listing-events
+func (h *FleetHandler) ListingEvents(c *gin.Context) {
+	list, err := h.svc.ListingEvents(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		h.fail(c, "listing events failed", err)
+		return
+	}
+	api.Respond(c, http.StatusOK, list)
+}
+
+func actor(c *gin.Context) fleet.Actor {
+	return fleet.Actor{UserID: c.GetString("userID"), Role: c.GetString("role")}
+}
+
 func (h *FleetHandler) fail(c *gin.Context, msg string, err error) {
 	switch {
 	case errors.Is(err, fleet.ErrVehicleNotFound):
 		api.RespondError(c, http.StatusNotFound, err.Error())
+	case errors.Is(err, fleet.ErrListingForbidden):
+		api.RespondError(c, http.StatusForbidden, err.Error())
+	case errors.Is(err, fleet.ErrListingUnchanged):
+		api.RespondError(c, http.StatusConflict, err.Error())
 	case errors.Is(err, fleet.ErrPlateTaken):
 		api.RespondError(c, http.StatusConflict, err.Error())
 	case isValidation(err):
@@ -109,7 +142,7 @@ func isValidation(err error) bool {
 		fleet.ErrInvalidSeats, fleet.ErrInvalidGear, fleet.ErrInvalidDailyRate,
 		fleet.ErrInvalidDeposit, fleet.ErrInvalidKmPlan, fleet.ErrKmPlanIncomplete, fleet.ErrOwnerPartnerNotFound,
 		fleet.ErrInvalidYear, fleet.ErrInvalidFuel, fleet.ErrInvalidDoors, fleet.ErrInvalidFeature, fleet.ErrDescriptionTooLong,
-		fleet.ErrInvalidMinDays,
+		fleet.ErrInvalidMinDays, fleet.ErrInvalidListing, fleet.ErrListingReasonRequired, fleet.ErrListingReasonTooLong,
 	} {
 		if errors.Is(err, target) {
 			return true

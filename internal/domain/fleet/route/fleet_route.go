@@ -21,4 +21,7 @@ func Register(app *api.App) {
 	g.GET("/vehicles/:id", h.Get)
 	g.POST("/vehicles", h.Create)
 	g.PUT("/vehicles/:id", h.Update)
+	// Situação do cadastro (RN-01.11): a aprovação confere frota.aprovar no service.
+	g.POST("/vehicles/:id/listing", h.SetListing)
+	g.GET("/vehicles/:id/listing-events", h.ListingEvents)
 }

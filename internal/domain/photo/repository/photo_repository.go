@@ -32,14 +32,14 @@ const (
 	queryDelete       = `DELETE FROM photos WHERE id = $1 RETURNING ` + photoColumns
 	queryFind         = `SELECT ` + photoColumns + ` FROM photos WHERE id = $1`
 	queryVehiclePhoto = `SELECT ` + photoColumns + ` FROM photos WHERE id = $1 AND owner_type = 'veiculo'`
-	// Site público: carros fora de manutenção, Economy antes de Premium, com a primeira foto (capa).
+	// Site público: carros aprovados (RN-01.11) e fora de manutenção, Economy antes de Premium, com a primeira foto (capa).
 	publicCar = `
 		SELECT v.id, v.name, v.category, v.seats, v.gear, v.year, v.color, v.fuel, v.doors,
 		       		       array_to_json(v.features), v.description, coalesce(v.min_days, 1),
 		       coalesce((SELECT json_agg(p.id ORDER BY p.position, p.created_at) FROM photos p
 		                 WHERE p.owner_type = 'veiculo' AND p.owner_id = v.id), '[]')
 		FROM vehicles v
-		WHERE NOT v.in_maintenance`
+		WHERE NOT v.in_maintenance AND v.listing_status = 'aprovado'`
 	queryPublicFleet = publicCar + ` ORDER BY v.category = 'premium', v.name`
 	queryPublicCar   = publicCar + ` AND v.id = $1`
 	// Capa: a escolhida vai para a posição 0 e as demais descem uma.

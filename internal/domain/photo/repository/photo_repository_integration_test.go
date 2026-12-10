@@ -24,8 +24,8 @@ func TestPhotoRepository_Integration(t *testing.T) {
 	var userID, vehicleID string
 	require.NoError(t, database.QueryRowContext(ctx,
 		`INSERT INTO users (name, email, password_hash, role) VALUES ('Central', 'central@neonflow.test', 'h', 'central') RETURNING id`).Scan(&userID))
-	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents)
-		VALUES ('TST1A23', 'Sedã Teste', 'economy', 'Neon Flow', 5, 'manual', 10000) RETURNING id`).Scan(&vehicleID))
+	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents)
+		VALUES ('aprovado', 'TST1A23', 'Sedã Teste', 'economy', 'Neon Flow', 5, 'manual', 10000) RETURNING id`).Scan(&vehicleID))
 	p, err := booking.ParsePeriod("2026-12-10T10:00", "2026-12-12T10:00")
 	require.NoError(t, err)
 	b, err := bookings.Create(ctx, booking.NewBooking{VehicleID: vehicleID, ClientName: "Cliente", Period: p, CreatedBy: userID})
@@ -91,11 +91,15 @@ func TestPhotoRepository_Integration(t *testing.T) {
 
 	// Site público: só veículo fora de manutenção, com a capa; foto de reserva não é pública.
 	var maintID string
-	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents, in_maintenance)
-		VALUES ('TST9Z99', 'Na Oficina', 'premium', 'Neon Flow', 5, 'automatico', 10000, true) RETURNING id`).Scan(&maintID))
+	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents, in_maintenance)
+		VALUES ('aprovado', 'TST9Z99', 'Na Oficina', 'premium', 'Neon Flow', 5, 'automatico', 10000, true) RETURNING id`).Scan(&maintID))
 	var premiumID string
+	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents)
+		VALUES ('aprovado', 'TST8Y88', 'Alfa Premium', 'premium', 'Neon Flow', 5, 'automatico', 30000) RETURNING id`).Scan(&premiumID))
+	// Cadastro não aprovado (RN-01.11) também não aparece no site.
+	var pendingID string
 	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents)
-		VALUES ('TST8Y88', 'Alfa Premium', 'premium', 'Neon Flow', 5, 'automatico', 30000) RETURNING id`).Scan(&premiumID))
+		VALUES ('TST7X77', 'Em Verificação', 'economy', 'Parceiro', 5, 'manual', 10000) RETURNING id`).Scan(&pendingID))
 	fleet, err := repo.PublicFleet(ctx)
 	require.NoError(t, err)
 	require.Len(t, fleet, 2)
@@ -112,7 +116,7 @@ func TestPhotoRepository_Integration(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{bb.ID, a.ID}, car.PhotoIDs)
 	assert.Equal(t, bb.ID, *car.PhotoID)
-	for _, id := range []string{maintID, "00000000-0000-0000-0000-000000000000", "nao-e-uuid"} {
+	for _, id := range []string{maintID, pendingID, "00000000-0000-0000-0000-000000000000", "nao-e-uuid"} {
 		_, err = repo.PublicCar(ctx, id)
 		assert.ErrorIs(t, err, photo.ErrCarNotFound, id)
 	}

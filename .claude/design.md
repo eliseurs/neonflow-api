@@ -83,11 +83,13 @@ Plano do ciclo de reserva: `docs/plano-reserva-persistente.md`.
 | POST | `/api/public/accounts/confirm` | sem login | `{token}`: confirma o e-mail, liga a conta ao cadastro do cliente com o mesmo e-mail (ou cria um) e manda à central os pedidos `aguardando_email`. Responde `requests_sent` e, se a conta não tem senha, `password_token` para criar a senha (usar em reset-password) |
 | POST | `/api/public/accounts/forgot-password` | sem login | `{email}`: 202 e link de nova senha (1 h) para conta ativa e confirmada; mesma resposta sem conta |
 | POST | `/api/public/accounts/reset-password`, `/api/public/accounts/accept-invite` | sem login | `{token, password}`: nova senha, ou criação da conta do parceiro convidado. 400 link inválido, vencido ou já usado |
-| GET | `/api/vehicles` | operacao | Lista a frota, com `status` (`manutencao`, `em_locacao`, `aguardando_checklist`, `reservado`, `livre`) e `next_booking` (RN-01.3) |
+| GET | `/api/vehicles` | operacao | Lista a frota, com `status` (`manutencao`, `em_locacao`, `aguardando_checklist`, `reservado`, `livre`), `next_booking` (RN-01.3) e `listing_status` (RN-01.11) |
 | GET | `/api/vehicles/:id` | operacao | Um veículo, com `status` e `next_booking` |
 | POST | `/api/vehicles` | operacao | Cadastra (`plate`, `name`, `category`, `owner`, `seats`, `gear`, `daily_rate_cents`, `in_maintenance` e, opcionais, `deposit_cents`, `km_limit_per_day` com `extra_km_cents`) |
-| PUT | `/api/vehicles/:id` | operacao | Substitui todos os campos (inclusive manutenção) |
-| GET | `/api/availability?start_at=&end_at=` | operacao | Veículos fora de manutenção e sem reserva ativa no intervalo (`start_date`/`end_date` só com a data ainda são aceitos e viram 09:00) |
+| PUT | `/api/vehicles/:id` | operacao | Substitui todos os campos (inclusive manutenção). Carro aprovado que troca de placa ou de proprietário volta para `pendente_titularidade` (RN-01.11) |
+| POST | `/api/vehicles/:id/listing` | operacao | `{status, reason}`: muda a situação do cadastro (RN-01.11). `aprovado` exige `frota.aprovar` (só admin, 403); as demais exigem motivo (400); mesma situação 409 |
+| GET | `/api/vehicles/:id/listing-events` | operacao | Histórico da situação do cadastro (`from_status`, `to_status`, `reason`, `user_id`, `role`, `created_at`) |
+| GET | `/api/availability?start_at=&end_at=` | operacao | Veículos aprovados (RN-01.11), fora de manutenção e sem reserva ativa no intervalo (`start_date`/`end_date` só com a data ainda são aceitos e viram 09:00) |
 | GET | `/api/bookings?vehicle_id=` | operacao | Lista reservas |
 | GET | `/api/bookings/:id` | operacao | Uma reserva |
 | GET | `/api/bookings/:id/events` | operacao | Histórico de etapas |

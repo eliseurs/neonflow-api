@@ -39,19 +39,34 @@ func (s *FleetService) Get(ctx context.Context, id string) (fleet.Vehicle, error
 	return s.repo.FindByID(ctx, id)
 }
 
-func (s *FleetService) Create(ctx context.Context, req fleet.VehicleRequest) (fleet.Vehicle, error) {
+func (s *FleetService) Create(ctx context.Context, req fleet.VehicleRequest, by fleet.Actor) (fleet.Vehicle, error) {
 	valid, err := req.Validate()
 	if err != nil {
 		return fleet.Vehicle{}, err
 	}
-	return s.repo.Create(ctx, valid)
+	return s.repo.Create(ctx, valid, by)
 }
 
 // Update substitui todos os campos. Mudar a diária não altera reservas já feitas (RN-02.6).
-func (s *FleetService) Update(ctx context.Context, id string, req fleet.VehicleRequest) (fleet.Vehicle, error) {
+func (s *FleetService) Update(ctx context.Context, id string, req fleet.VehicleRequest, by fleet.Actor) (fleet.Vehicle, error) {
 	valid, err := req.Validate()
 	if err != nil {
 		return fleet.Vehicle{}, err
 	}
-	return s.repo.Update(ctx, id, valid)
+	return s.repo.Update(ctx, id, valid, by)
+}
+
+func (s *FleetService) SetListing(ctx context.Context, id string, req fleet.ListingRequest, by fleet.Actor) (fleet.Vehicle, error) {
+	valid, err := req.Validate(by.Role)
+	if err != nil {
+		return fleet.Vehicle{}, err
+	}
+	return s.repo.SetListing(ctx, id, valid, by)
+}
+
+func (s *FleetService) ListingEvents(ctx context.Context, id string) ([]fleet.ListingEvent, error) {
+	if _, err := s.repo.FindByID(ctx, id); err != nil {
+		return nil, err
+	}
+	return s.repo.ListingEvents(ctx, id)
 }

@@ -23,6 +23,8 @@ const (
 	Contracts          = "contratos"
 	Users              = "usuarios"
 	Audit              = "auditoria"
+	// FleetApprove libera o veículo para o site e para reservas (RN-01.11; fundador, 07/12/2026: só o admin).
+	FleetApprove = "frota.aprovar"
 	// PartnerArea e CustomerArea são as áreas próprias: cada um vê só o que é seu.
 	PartnerArea  = "area.parceiro"
 	CustomerArea = "area.cliente"
@@ -30,7 +32,7 @@ const (
 
 // A matriz repete o que as rotas liberavam por papel até 16/11/2026. Mudar o que um papel pode fazer é mudar aqui.
 var matrix = map[string][]string{
-	RoleAdmin:         {Operation, CustomersAnonymize, TermsPublish, Contracts, Users, Audit},
+	RoleAdmin:         {Operation, CustomersAnonymize, TermsPublish, Contracts, Users, Audit, FleetApprove},
 	RoleCentral:       {Operation},
 	RoleLegalReviewer: {Contracts},
 	RolePartner:       {PartnerArea},

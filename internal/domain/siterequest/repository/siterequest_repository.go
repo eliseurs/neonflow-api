@@ -34,7 +34,7 @@ const (
 		SELECT id, coalesce(customer_id::text, ''), name FROM users
 		WHERE id = $1 AND role = 'cliente' AND active AND email_verified_at IS NOT NULL`
 	queryVehicleTerms = `
-		SELECT name, daily_rate_cents, in_maintenance, deposit_cents, km_limit_per_day, extra_km_cents, coalesce(min_days, 1)
+		SELECT name, daily_rate_cents, in_maintenance, listing_status = 'aprovado', deposit_cents, km_limit_per_day, extra_km_cents, coalesce(min_days, 1)
 		FROM vehicles WHERE id = $1`
 	// Mesmas etapas que o bloqueio da reserva (EXCLUDE de bookings_no_overlap).
 	queryPeriodTaken = `
@@ -109,7 +109,7 @@ func (r *SiteRequestRepository) VehicleTerms(ctx context.Context, vehicleID stri
 	var deposit, extraKm sql.NullInt64
 	var kmLimit sql.NullInt32
 	err := r.db.QueryRowContext(ctx, queryVehicleTerms, vehicleID).
-		Scan(&t.Name, &t.DailyRateCents, &t.InMaintenance, &deposit, &kmLimit, &extraKm, &t.MinDays)
+		Scan(&t.Name, &t.DailyRateCents, &t.InMaintenance, &t.Listed, &deposit, &kmLimit, &extraKm, &t.MinDays)
 	if errors.Is(err, sql.ErrNoRows) || isBadID(err) {
 		return t, booking.ErrVehicleNotFound
 	}

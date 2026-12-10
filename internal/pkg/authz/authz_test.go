@@ -7,7 +7,7 @@ import (
 )
 
 func TestMatrix(t *testing.T) {
-	assert.Equal(t, []string{Operation, CustomersAnonymize, TermsPublish, Contracts, Users, Audit}, Permissions(RoleAdmin))
+	assert.Equal(t, []string{Operation, CustomersAnonymize, TermsPublish, Contracts, Users, Audit, FleetApprove}, Permissions(RoleAdmin))
 	assert.Equal(t, []string{Operation}, Permissions(RoleCentral))
 	assert.Equal(t, []string{Contracts}, Permissions(RoleLegalReviewer), "a revisora só vê contratos (RN-08.4)")
 	assert.Equal(t, []string{PartnerArea}, Permissions(RolePartner))
@@ -22,6 +22,7 @@ func TestMatrix(t *testing.T) {
 	assert.False(t, Can(RolePartner, Operation), "o parceiro não entra na operação da central")
 	assert.False(t, Can(RoleCustomer, Operation), "o cliente não entra na operação da central")
 	assert.False(t, Can(RoleCustomer, PartnerArea))
+	assert.False(t, Can(RoleCentral, FleetApprove), "só o admin libera o veículo (RN-01.11)")
 }
 
 func TestStaffRole(t *testing.T) {

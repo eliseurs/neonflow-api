@@ -20,8 +20,8 @@ func TestMaintenanceRepository_Integration(t *testing.T) {
 	var userID, vehicleID string
 	require.NoError(t, database.QueryRowContext(ctx,
 		`INSERT INTO users (name, email, password_hash, role) VALUES ('Central', 'central@neonflow.test', 'h', 'central') RETURNING id`).Scan(&userID))
-	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (plate, name, category, owner, seats, gear, daily_rate_cents)
-		VALUES ('TST1A23', 'Sedã Teste', 'economy', 'Dono', 5, 'manual', 10000) RETURNING id`).Scan(&vehicleID))
+	require.NoError(t, database.QueryRowContext(ctx, `INSERT INTO vehicles (listing_status, plate, name, category, owner, seats, gear, daily_rate_cents)
+		VALUES ('aprovado', 'TST1A23', 'Sedã Teste', 'economy', 'Dono', 5, 'manual', 10000) RETURNING id`).Scan(&vehicleID))
 	cost, km := int64(30000), 61000
 
 	empty, err := repo.List(ctx, vehicleID)

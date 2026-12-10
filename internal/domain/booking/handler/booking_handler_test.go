@@ -131,6 +131,7 @@ func TestBookingHandler_Errors(t *testing.T) {
 		{booking.ErrInvalidPeriod, http.StatusBadRequest},
 		{booking.ErrInvalidCheck, http.StatusBadRequest},
 		{booking.ErrVehicleInMaintenance, http.StatusConflict},
+		{booking.ErrVehicleNotListed, http.StatusConflict},
 		{booking.ErrPeriodUnavailable, http.StatusConflict},
 		{booking.ErrChecksPending, http.StatusConflict},
 		{booking.ErrStageFinal, http.StatusConflict},

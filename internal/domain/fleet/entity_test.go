@@ -90,3 +90,30 @@ func TestVehicleRequestValidate(t *testing.T) {
 		})
 	}
 }
+
+func TestListingRequestValidate(t *testing.T) {
+	cases := []struct {
+		name string
+		req  ListingRequest
+		role string
+		want error
+	}{
+		{"admin aprova sem motivo", ListingRequest{Status: " Aprovado "}, "admin", nil},
+		{"central não aprova", ListingRequest{Status: "aprovado", Reason: "ok"}, "central", ErrListingForbidden},
+		{"central bloqueia", ListingRequest{Status: "bloqueado", Reason: "seguro vencido"}, "central", nil},
+		{"pendência exige motivo", ListingRequest{Status: "pendente_vistoria", Reason: "  "}, "admin", ErrListingReasonRequired},
+		{"situação desconhecida", ListingRequest{Status: "publicado", Reason: "x"}, "admin", ErrInvalidListing},
+		{"motivo longo", ListingRequest{Status: "bloqueado", Reason: strings.Repeat("a", 501)}, "admin", ErrListingReasonTooLong},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := tc.req.Validate(tc.role)
+			if tc.want != nil {
+				assert.ErrorIs(t, err, tc.want)
+				return
+			}
+			require.NoError(t, err)
+			assert.Contains(t, Listings, got.Status)
+		})
+	}
+}

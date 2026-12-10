@@ -35,6 +35,8 @@ type Vehicle struct {
 	Name          string `json:"name"`
 	Plate         string `json:"plate"`
 	InMaintenance bool   `json:"in_maintenance"`
+	// ListingStatus mostra ao proprietário se o carro já foi aprovado para locação (RN-01.11).
+	ListingStatus string `json:"listing_status"`
 }
 
 // Booking é a reserva do carro do proprietário, sem nome nem contato do cliente (RN-07.9).

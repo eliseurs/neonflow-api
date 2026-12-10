@@ -7,7 +7,7 @@ Severidade: **Bloqueante** impede operar com cliente real · **Alta** necessári
 | Estado | Bloqueante | Alta | Média | Baixa | Total |
 | --- | --- | --- | --- | --- | --- |
 | [1. Falta decidir](#1-falta-decidir) | 4 | 9 | 6 | 0 | 19 |
-| [3. Decidido ou sem decisão pendente, falta fazer](#3-falta-fazer) | 3 | 8 | 5 | 1 | 17 |
+| [3. Decidido ou sem decisão pendente, falta fazer](#3-falta-fazer) | 3 | 9 | 5 | 1 | 18 |
 | [4. Decidido e feito](#4-decidido-e-feito) | 9 | 22 | 9 | 3 | 43 |
 
 A seção [2](#2-revisões-de-classificação-propostas) lista mudanças de severidade e reaberturas propostas na conferência, **ainda não aplicadas** ao registro.
@@ -103,6 +103,7 @@ Já decidido, ou não depende de decisão: é trabalho de engenharia, produto ou
 | PEN-38 | Especificar os contratos de integração com Shell e Nexus | PEN-35 |
 | PEN-42 | Localizar `NEON_FLOW_cartao_executivo.pdf` | Fundador |
 | PEN-78 | Verificar no Resend um domínio do Neon Flow para o remetente; sem ele nenhum e-mail chega a clientes e parceiros | Fundador (domínio e DNS) |
+| PEN-80 | Cadastro do veículo conforme as minutas V15, fases 2 a 5 do [plano](plano-conformidade-cadastro-veiculo.md). A trava de publicação (fase 1, RN-01.11) foi feita em 07/12/2026 | PEN-70, PEN-48, PEN-67, PEN-71 |
 
 Sem PEN própria, decidido e ainda não implementado:
 

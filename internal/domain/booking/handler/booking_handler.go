@@ -142,7 +142,7 @@ func statusFor(err error) int {
 		errors.Is(err, booking.ErrCustomerNotFound), errors.Is(err, booking.ErrPhotosRequired),
 		errors.Is(err, booking.ErrBelowMinDays):
 		return http.StatusBadRequest
-	case errors.Is(err, booking.ErrVehicleInMaintenance), errors.Is(err, booking.ErrPeriodUnavailable),
+	case errors.Is(err, booking.ErrVehicleInMaintenance), errors.Is(err, booking.ErrVehicleNotListed), errors.Is(err, booking.ErrPeriodUnavailable),
 		errors.Is(err, booking.ErrChecksPending), errors.Is(err, booking.ErrStageFinal),
 		errors.Is(err, booking.ErrNotCancelable), errors.Is(err, booking.ErrStageChanged),
 		errors.Is(err, booking.ErrAwaitingChecklist), errors.Is(err, booking.ErrVehicleInUse),
